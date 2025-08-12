@@ -1,0 +1,195 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Flappy Mini</title>
+  <meta name="description" content="A tiny Flappy Bird–style game built with HTML5 Canvas. Click/tap/space to flap.">
+  <style>
+    html, body { height: 100%; margin: 0; background:#0ea5e9; font-family: system-ui, -apple-system, Segoe UI, Roboto, Inter, sans-serif; }
+    .wrap { height: 100%; display:flex; align-items:center; justify-content:center; }
+    canvas { background: linear-gradient(#87CEEB, #bde7ff); box-shadow: 0 10px 25px rgba(0,0,0,.2); border-radius: 16px; }
+    .hint { position: fixed; top: 10px; width: 100%; text-align:center; color:white; font-weight:700; text-shadow: 0 1px 2px rgba(0,0,0,.4); }
+    .controls { position: fixed; bottom: 16px; width: 100%; text-align:center; color: white; opacity:.9; font-size: 14px; }
+    .badge { display:inline-block; background: rgba(0,0,0,.35); padding:6px 10px; border-radius: 999px; margin:0 6px; }
+    a, a:visited { color: white; }
+  </style>
+</head>
+<body>
+  <div class="hint">Click / tap / press SPACE to flap</div>
+  <div class="wrap">
+    <canvas id="c" width="420" height="680"></canvas>
+  </div>
+  <div class="controls">
+    <span class="badge">SPACE / Click / Tap = Flap</span>
+    <span class="badge">R = Restart</span>
+  </div>
+
+  <script>
+  (function(){
+    const canvas = document.getElementById('c');
+    const ctx = canvas.getContext('2d');
+    const W = canvas.width, H = canvas.height;
+
+    const GRAVITY = 0.5;
+    const JUMP = -9.8;
+    const PIPE_W = 70;
+    const GAP = 190;
+    const SPEED = 3.2;
+    const BIRD_X = 90;
+    const BIRD_R = 16;
+
+    let birdY = H * 0.4;
+    let vel = 0;
+    let running = true;
+    let started = false;
+
+    function makePipePair(x=W){
+      const minTop = 60;
+      const maxTop = H * 0.55;
+      const topH = minTop + Math.random() * (maxTop - minTop);
+      const bottomY = topH + GAP;
+      return { x, topY:0, topH, bottomY, bottomH: H - bottomY };
+    }
+
+    let pipe = makePipePair();
+    let score = 0;
+    let passed = false;
+
+    function flap(){
+      if (!running && started) return;
+      started = true;
+      vel = JUMP;
+    }
+
+    function restart(){
+      birdY = H * 0.4;
+      vel = 0;
+      pipe = makePipePair();
+      score = 0;
+      passed = false;
+      running = true;
+      started = false;
+      loop();
+    }
+
+    function collide(){
+      const overlapX = BIRD_X + BIRD_R > pipe.x && BIRD_X - BIRD_R < pipe.x + PIPE_W;
+      if (!overlapX) return false;
+      const hitTop = (birdY - BIRD_R) < pipe.topH;
+      const hitBottom = (birdY + BIRD_R) > pipe.bottomY;
+      return hitTop || hitBottom;
+    }
+
+    function drawBackground(){
+      ctx.fillStyle = '#d97706';
+      ctx.fillRect(0, H-70, W, 70);
+      ctx.fillStyle = '#92400e';
+      ctx.fillRect(0, H-74, W, 6);
+    }
+
+    function drawPipes(){
+      ctx.fillStyle = '#22c55e';
+      ctx.strokeStyle = '#16a34a';
+      ctx.lineWidth = 4;
+      ctx.fillRect(pipe.x, 0, PIPE_W, pipe.topH);
+      ctx.strokeRect(pipe.x+2, 2, PIPE_W-4, pipe.topH-4);
+      ctx.fillRect(pipe.x, pipe.bottomY, PIPE_W, pipe.bottomH);
+      ctx.strokeRect(pipe.x+2, pipe.bottomY+2, PIPE_W-4, pipe.bottomH-4);
+    }
+
+    function drawBird(){
+      ctx.fillStyle = '#facc15';
+      ctx.strokeStyle = '#ea580c';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(BIRD_X, birdY, BIRD_R, 0, Math.PI*2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#111827';
+      ctx.beginPath();
+      ctx.arc(BIRD_X+5, birdY-5, 3, 0, Math.PI*2);
+      ctx.fill();
+      ctx.fillStyle = '#fb923c';
+      ctx.beginPath();
+      ctx.moveTo(BIRD_X + BIRD_R, birdY);
+      ctx.lineTo(BIRD_X + BIRD_R + 12, birdY - 4);
+      ctx.lineTo(BIRD_X + BIRD_R + 12, birdY + 4);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    function drawScore(){
+      ctx.fillStyle = 'white';
+      ctx.strokeStyle = 'rgba(0,0,0,.5)';
+      ctx.lineWidth = 6;
+      ctx.font = 'bold 64px system-ui, -apple-system, Segoe UI, Roboto';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      ctx.strokeText(String(score), W/2, 24);
+      ctx.fillText(String(score), W/2, 24);
+    }
+
+    let raf;
+    function loop(){
+      cancelAnimationFrame(raf);
+      ctx.clearRect(0,0,W,H);
+      drawBackground();
+
+      if (started && running){
+        vel += GRAVITY;
+        birdY += vel;
+        const nextX = pipe.x - SPEED;
+        if (pipe.x + PIPE_W >= BIRD_X && nextX + PIPE_W < BIRD_X && !passed){
+          score += 1; passed = true;
+        }
+        if (nextX + PIPE_W < 0){
+          pipe = makePipePair(W);
+          passed = false;
+        } else {
+          pipe.x = nextX;
+        }
+        if (collide() || birdY < 0 || birdY > H){
+          running = false;
+        }
+      }
+
+      drawPipes();
+      drawBird();
+      drawScore();
+
+      if (!started){
+        ctx.fillStyle = 'rgba(0,0,0,.35)';
+        ctx.fillRect(0,0,W,H);
+        ctx.fillStyle = 'white';
+        ctx.font = 'bold 28px system-ui, -apple-system, Segoe UI, Roboto';
+        ctx.textAlign = 'center';
+        ctx.fillText('Tap / Click / Space to start', W/2, H/2 - 10);
+      }
+
+      if (!running && started){
+        ctx.fillStyle = 'rgba(0,0,0,.45)';
+        ctx.fillRect(0,0,W,H);
+        ctx.fillStyle = 'white';
+        ctx.font = 'bold 44px system-ui, -apple-system, Segoe UI, Roboto';
+        ctx.textAlign = 'center';
+        ctx.fillText('Game Over', W/2, H/2 - 40);
+        ctx.font = 'bold 20px system-ui, -apple-system, Segoe UI, Roboto';
+        ctx.fillText('Press R to Restart', W/2, H/2 + 10);
+      }
+
+      raf = requestAnimationFrame(loop);
+    }
+
+    window.addEventListener('keydown', (e)=>{
+      if (e.code === 'Space') flap();
+      if (e.key.toLowerCase() === 'r'){ restart(); }
+    });
+    canvas.addEventListener('mousedown', flap);
+    canvas.addEventListener('touchstart', (e)=>{ e.preventDefault(); flap(); }, {passive:false});
+
+    loop();
+  })();
+  </script>
+</body>
+</html>
